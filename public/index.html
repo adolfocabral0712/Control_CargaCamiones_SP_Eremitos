@@ -647,6 +647,68 @@
       text-align:center;
     }
 
+    .modal-resumen {
+      overflow:hidden;
+      border:1px solid var(--borde);
+      border-radius:14px;
+      background:var(--blanco);
+      box-shadow:var(--sombra-suave);
+    }
+
+    .modal-resumen table { font-size:.84rem; }
+
+    .modal-resumen thead th {
+      position:static;
+      min-width:0;
+      max-width:none;
+      padding:13px 10px;
+      background:var(--fas-orange);
+    }
+
+    .modal-resumen tbody td {
+      padding:14px 10px;
+      white-space:normal;
+    }
+
+    .modal-resumen-seccion {
+      color:var(--fas-charcoal);
+      font-weight:900;
+    }
+
+    .modal-resumen-error {
+      display:inline-grid;
+      min-width:34px;
+      min-height:34px;
+      padding:5px 9px;
+      place-items:center;
+      border-radius:999px;
+      background:var(--rojo-100);
+      color:var(--rojo-900);
+      font-weight:900;
+    }
+
+    .modal-resumen-error.sin-errores {
+      background:var(--fas-orange-soft);
+      color:var(--fas-interaction);
+    }
+
+    .modal-resumen-ver {
+      min-height:38px;
+      padding:0 14px;
+      border:1px solid var(--fas-interaction);
+      border-radius:9px;
+      background:var(--blanco);
+      color:var(--fas-interaction);
+      font-size:.74rem;
+      font-weight:900;
+      cursor:pointer;
+    }
+
+    .modal-resumen-ver:hover {
+      background:var(--fas-interaction);
+      color:var(--blanco);
+    }
+
     @media (max-width:900px) {
       .encabezado-contenido,.seccion-titulo,.herramientas {
         align-items:stretch;
@@ -768,6 +830,53 @@
 
       .error-item { grid-template-columns:1fr; }
       .error-valor { white-space:normal; }
+
+      .modal-resumen table,
+      .modal-resumen tbody,
+      .modal-resumen tr,
+      .modal-resumen td {
+        display:block;
+        width:100%;
+      }
+
+      .modal-resumen thead { display:none; }
+      .modal-resumen tbody { padding:10px; }
+
+      .modal-resumen tbody tr {
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:9px;
+        margin-bottom:10px;
+        padding:13px;
+        border:1px solid var(--borde);
+        border-radius:12px;
+      }
+
+      .modal-resumen tbody tr:last-child { margin-bottom:0; }
+
+      .modal-resumen tbody td {
+        padding:0;
+        border:0;
+      }
+
+      .modal-resumen tbody td:first-child,
+      .modal-resumen tbody td:last-child {
+        grid-column:1 / -1;
+      }
+
+      .modal-resumen tbody td:nth-child(2)::before { content:"TOTAL"; }
+      .modal-resumen tbody td:nth-child(3)::before { content:"CON ERRORES"; }
+
+      .modal-resumen tbody td:nth-child(2)::before,
+      .modal-resumen tbody td:nth-child(3)::before {
+        display:block;
+        margin-bottom:5px;
+        color:var(--texto-suave);
+        font-size:.62rem;
+        font-weight:900;
+      }
+
+      .modal-resumen-ver { width:100%; }
     }
   </style>
 </head>
@@ -896,6 +1005,7 @@
     let seccionActual = "conductores";
     let filtroActual = "todos";
     let busquedaActual = "";
+    let resumenInicialMostrado = false;
 
     const contenidoPrincipal =
       document.getElementById("contenidoPrincipal");
@@ -1219,6 +1329,75 @@
             abrirModalErrores();
           });
         });
+    }
+
+
+    function abrirModalResumenGeneral() {
+      const filas = ["conductores", "vehiculos"]
+        .map(seccion => {
+          const registros = Array.isArray(datos[seccion])
+            ? datos[seccion]
+            : [];
+
+          const conteo = contarResultados(registros, seccion);
+          const nombre = seccion === "conductores"
+            ? "CONDUCTORES"
+            : "VEHÍCULOS";
+
+          return `
+            <tr>
+              <td class="modal-resumen-seccion">${nombre}</td>
+              <td>${conteo.total}</td>
+              <td>
+                <span class="modal-resumen-error ${conteo.errores === 0 ? "sin-errores" : ""}">
+                  ${conteo.errores}
+                </span>
+              </td>
+              <td>
+                <button
+                  class="modal-resumen-ver"
+                  type="button"
+                  data-modal-ver-errores="${seccion}"
+                >
+                  VER ERRORES
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      modalTitulo.textContent = "Resumen general de errores";
+      modalSubtitulo.textContent =
+        "Selecciona VER ERRORES para ir directamente al detalle.";
+
+      modalCuerpo.innerHTML = `
+        <div class="modal-resumen">
+          <table>
+            <thead>
+              <tr>
+                <th>Control</th>
+                <th>Total</th>
+                <th>Con errores</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody>${filas}</tbody>
+          </table>
+        </div>
+      `;
+
+      modalCuerpo
+        .querySelectorAll("[data-modal-ver-errores]")
+        .forEach(boton => {
+          boton.addEventListener("click", () => {
+            cambiarSeccion(boton.dataset.modalVerErrores);
+            abrirModalErrores();
+          });
+        });
+
+      modalFondo.classList.add("visible");
+      document.body.style.overflow = "hidden";
     }
 
 
@@ -1623,6 +1802,11 @@
 
         renderResumenGeneral();
         renderDashboard();
+
+        if (!resumenInicialMostrado) {
+          resumenInicialMostrado = true;
+          abrirModalResumenGeneral();
+        }
       } catch (error) {
         mostrarError(error);
       }
